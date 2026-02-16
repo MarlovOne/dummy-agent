@@ -1,0 +1,411 @@
+@page
+@model IndexModel
+@{
+    ViewData["Title"] = "DummyAgent Chat";
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"]</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+            background-color: #f5f5f5;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+        .header {
+            background-color: #1976d2;
+            color: white;
+            padding: 16px;
+            text-align: center;
+        }
+        .chat-container {
+            flex: 1;
+            min-height: 0;
+            max-width: 800px;
+            width: 100%;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            background-color: white;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .message {
+            max-width: 70%;
+            padding: 12px 16px;
+            border-radius: 18px;
+            line-height: 1.4;
+        }
+        .message.user {
+            align-self: flex-end;
+            background-color: #1976d2;
+            color: white;
+        }
+        .message.assistant {
+            align-self: flex-start;
+            background-color: #e8e8e8;
+            color: #333;
+        }
+        .agent-label {
+            align-self: flex-start;
+            font-size: 0.75em;
+            color: #888;
+            margin-bottom: -8px;
+            padding-left: 8px;
+        }
+        .message.error {
+            align-self: center;
+            background-color: #ffebee;
+            color: #c62828;
+            font-size: 0.9em;
+        }
+        .quick-replies {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 8px;
+        }
+        .quick-reply {
+            background-color: #e3f2fd;
+            border: 1px solid #1976d2;
+            color: #1976d2;
+            padding: 6px 12px;
+            border-radius: 16px;
+            cursor: pointer;
+            font-size: 0.9em;
+        }
+        .quick-reply:hover {
+            background-color: #1976d2;
+            color: white;
+        }
+        .input-area {
+            display: flex;
+            padding: 16px;
+            border-top: 1px solid #e0e0e0;
+            gap: 12px;
+        }
+        .input-area input {
+            flex: 1;
+            padding: 12px 16px;
+            border: 1px solid #ddd;
+            border-radius: 24px;
+            font-size: 16px;
+            outline: none;
+        }
+        .input-area input:focus {
+            border-color: #1976d2;
+        }
+        .input-area button {
+            padding: 12px 24px;
+            background-color: #1976d2;
+            color: white;
+            border: none;
+            border-radius: 24px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        .input-area button:hover {
+            background-color: #1565c0;
+        }
+        .input-area button:disabled {
+            background-color: #bdbdbd;
+            cursor: not-allowed;
+        }
+        .typing {
+            align-self: flex-start;
+            padding: 12px 16px;
+            background-color: #e8e8e8;
+            border-radius: 18px;
+            color: #666;
+            font-style: italic;
+        }
+        .session-info {
+            font-size: 0.8em;
+            color: #666;
+            padding: 8px 16px;
+            background-color: #fafafa;
+            border-bottom: 1px solid #e0e0e0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .toggle-container {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .toggle-label {
+            font-size: 0.85em;
+        }
+        .toggle-switch {
+            position: relative;
+            width: 40px;
+            height: 20px;
+        }
+        .toggle-switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+        .toggle-slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #ccc;
+            transition: 0.3s;
+            border-radius: 20px;
+        }
+        .toggle-slider:before {
+            position: absolute;
+            content: "";
+            height: 14px;
+            width: 14px;
+            left: 3px;
+            bottom: 3px;
+            background-color: white;
+            transition: 0.3s;
+            border-radius: 50%;
+        }
+        .toggle-switch input:checked + .toggle-slider {
+            background-color: #1976d2;
+        }
+        .toggle-switch input:checked + .toggle-slider:before {
+            transform: translateX(20px);
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>DummyAgent Chat</h1>
+    </div>
+    <div class="chat-container">
+        <div class="session-info">
+            <span>Session: <span id="sessionId"></span></span>
+            <div class="toggle-container">
+                <span class="toggle-label">Streaming</span>
+                <label class="toggle-switch">
+                    <input type="checkbox" id="streamingToggle">
+                    <span class="toggle-slider"></span>
+                </label>
+            </div>
+        </div>
+        <div class="messages" id="messages"></div>
+        <div class="input-area">
+            <input type="text" id="messageInput" placeholder="Type your message..." autocomplete="off" />
+            <button id="sendBtn">Send</button>
+        </div>
+    </div>
+
+    <script>
+        const sessionId = crypto.randomUUID();
+        document.getElementById('sessionId').textContent = sessionId;
+
+        const messagesDiv = document.getElementById('messages');
+        const messageInput = document.getElementById('messageInput');
+        const sendBtn = document.getElementById('sendBtn');
+        const streamingToggle = document.getElementById('streamingToggle');
+
+        function addMessage(text, type, quickReplies = null, agentName = null) {
+            if (agentName && type === 'assistant') {
+                const labelDiv = document.createElement('div');
+                labelDiv.className = 'agent-label';
+                labelDiv.textContent = agentName;
+                messagesDiv.appendChild(labelDiv);
+            }
+            const msgDiv = document.createElement('div');
+            msgDiv.className = `message ${type}`;
+            msgDiv.textContent = text;
+            messagesDiv.appendChild(msgDiv);
+
+            if (quickReplies && quickReplies.length > 0) {
+                const repliesDiv = document.createElement('div');
+                repliesDiv.className = 'quick-replies';
+                quickReplies.forEach(reply => {
+                    const btn = document.createElement('button');
+                    btn.className = 'quick-reply';
+                    btn.textContent = reply;
+                    btn.onclick = () => {
+                        messageInput.value = reply;
+                        sendMessage();
+                    };
+                    repliesDiv.appendChild(btn);
+                });
+                messagesDiv.appendChild(repliesDiv);
+            }
+
+            messagesDiv.scrollTop = messagesDiv.scrollHeight;
+        }
+
+        function showTyping() {
+            const typingDiv = document.createElement('div');
+            typingDiv.className = 'typing';
+            typingDiv.id = 'typing';
+            typingDiv.textContent = 'Thinking...';
+            messagesDiv.appendChild(typingDiv);
+            messagesDiv.scrollTop = messagesDiv.scrollHeight;
+        }
+
+        function hideTyping() {
+            const typingDiv = document.getElementById('typing');
+            if (typingDiv) typingDiv.remove();
+        }
+
+        async function sendMessage() {
+            const message = messageInput.value.trim();
+            if (!message) return;
+
+            messageInput.value = '';
+            addMessage(message, 'user');
+            sendBtn.disabled = true;
+            messageInput.disabled = true;
+            showTyping();
+
+            const useStreaming = streamingToggle.checked;
+
+            try {
+                if (useStreaming) {
+                    await sendStreamingMessage(message);
+                } else {
+                    await sendNonStreamingMessage(message);
+                }
+            } catch (error) {
+                hideTyping();
+                addMessage(`Error: ${error.message}`, 'error');
+            } finally {
+                sendBtn.disabled = false;
+                messageInput.disabled = false;
+                messageInput.focus();
+            }
+        }
+
+        async function sendNonStreamingMessage(message) {
+            const response = await fetch('/api/chat', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    message: message,
+                    sessionId: sessionId
+                })
+            });
+
+            hideTyping();
+
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}`);
+            }
+
+            const data = await response.json();
+            addMessage(data.message || data.text || data.response, 'assistant', data.quickReplies || data.suggestions, data.agentName);
+        }
+
+        async function sendStreamingMessage(message) {
+            const response = await fetch('/api/chat/stream', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    message: message,
+                    sessionId: sessionId
+                })
+            });
+
+            hideTyping();
+
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}`);
+            }
+
+            // Create assistant message bubble for streaming
+            let labelDiv = null;
+            const msgDiv = document.createElement('div');
+            msgDiv.className = 'message assistant';
+            msgDiv.textContent = '';
+
+            const reader = response.body.getReader();
+            const decoder = new TextDecoder();
+            let buffer = '';
+            let bubbleAdded = false;
+
+            while (true) {
+                const { done, value } = await reader.read();
+                if (done) break;
+
+                buffer += decoder.decode(value, { stream: true });
+                const lines = buffer.split('\n');
+                buffer = lines.pop(); // Keep incomplete line in buffer
+
+                for (const line of lines) {
+                    if (line.startsWith('data: ')) {
+                        const data = line.slice(6);
+                        try {
+                            const parsed = JSON.parse(data);
+                            if (parsed.done && parsed.suggestions) {
+                                // Stream complete - add quick replies from response
+                                const repliesDiv = document.createElement('div');
+                                repliesDiv.className = 'quick-replies';
+                                parsed.suggestions.forEach(reply => {
+                                    const btn = document.createElement('button');
+                                    btn.className = 'quick-reply';
+                                    btn.textContent = reply;
+                                    btn.onclick = () => {
+                                        messageInput.value = reply;
+                                        sendMessage();
+                                    };
+                                    repliesDiv.appendChild(btn);
+                                });
+                                messagesDiv.appendChild(repliesDiv);
+                            } else if (parsed.text) {
+                                // Show agent label on first chunk or when agent changes
+                                if (parsed.agentName) {
+                                    if (labelDiv) {
+                                        labelDiv.textContent = parsed.agentName;
+                                    } else {
+                                        labelDiv = document.createElement('div');
+                                        labelDiv.className = 'agent-label';
+                                        labelDiv.textContent = parsed.agentName;
+                                        messagesDiv.appendChild(labelDiv);
+                                    }
+                                }
+                                if (!bubbleAdded) {
+                                    messagesDiv.appendChild(msgDiv);
+                                    bubbleAdded = true;
+                                }
+                                msgDiv.textContent += parsed.text;
+                                messagesDiv.scrollTop = messagesDiv.scrollHeight;
+                            }
+                        } catch (e) {
+                            // Ignore parse errors for incomplete JSON
+                        }
+                    }
+                }
+            }
+        }
+
+        sendBtn.addEventListener('click', sendMessage);
+        messageInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') sendMessage();
+        });
+
+        messageInput.focus();
+    </script>
+</body>
+</html>
